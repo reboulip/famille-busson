@@ -1,6 +1,6 @@
 [project]
 name = "config"
-version = "1.8.1"
+version = "1.8.2"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.15"
@@ -33,7 +33,7 @@ dependencies = [
     "pytesseract>=0.3.13",
     "redis>=8.1.0",
     "requests>=2.32.3",
-    "sentry-sdk>=2.68.1",
+    "sentry-sdk>=3.1.0",
     "sqlparse>=0.5.5",
     "tzdata>=2025.3",
     "urllib3>=2.6.3",
@@ -46,7 +46,7 @@ dev = [
     "keyrings-alt>=5.0.2",
     "pre-commit>=4.6.2",
     "ruff>=0.16.3",
-    "ty>=0.0.72",
+    "ty>=1.5.0",
     "typesafe-sdk>=0.7.0",
 ]
 docs = [
@@ -103,9 +103,11 @@ python-version = "3.15"
 # instance access, etc.) don't match their declared class-level types without
 # django-stubs, which ty does not yet support -- these rules would otherwise be
 # near-100% false positives on any Django model/view.
-unresolved-attribute = "warn"
+missing-attribute = "warn"
 invalid-assignment = "warn"
 unsupported-operator = "warn"
+# Split out of missing-attribute: same Django descriptor false positives (ForeignKey, TextField).
+missing-union-attribute = "warn"
 # Same root cause, for JSONField specifically: instance access to a JSONField
 # (e.g. Bulletin.data) is inferred as the field descriptor class, which has no
 # __getitem__, rather than the deserialized dict/list it actually holds at
@@ -116,5 +118,5 @@ no-matching-overload = "warn"
 # checks. Django's `class Meta` is redeclared on every model by design, and the
 # `location`/`base_location` properties on the FileSystemStorage subclasses deliberately
 # make Django's settable attributes read-only -- false positives, not bugs.
-invalid-attribute-override = "warn"
-invalid-property-type-override = "warn"
+incompatible-attribute-override = "warn"
+incompatible-property-override = "warn"

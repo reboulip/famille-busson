@@ -157,7 +157,7 @@ def build_gedcom(
     persons: list[Person], relations: list[Relation], *, redact: Callable[[Person], bool] = lambda p: False
 ) -> bytes:
     persons = sorted(persons, key=lambda p: p.pk)
-    by_pk = {p.pk: p for p in persons}
+    by_pk: dict[int, Person] = {p.pk: p for p in persons}
     families = _build_families(persons, relations)
 
     families_as_spouse: dict[int, list[int]] = {}

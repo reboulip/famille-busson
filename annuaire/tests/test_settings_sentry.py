@@ -4,15 +4,26 @@ import typing
 
 from django.core.checks import Warning
 from django.test import override_settings
+from sentry_sdk.client import _get_options
 from sentry_sdk.types import Event, Hint
 
 from annuaire.checks import sentry_dsn_check
-from config.settings import _sentry_before_send
+from config.settings import SENTRY_OPTIONS, _sentry_before_send
 
 # _sentry_before_send is typed against sentry-sdk's own Event/Hint TypedDicts, so a
 # plain dict literal needs an explicit cast to satisfy ty -- the real shape has many
 # more (optional) keys than any single test constructs.
 _NO_HINT = typing.cast(Hint, {})
+
+
+def test_init_options_are_accepted_by_the_installed_sdk_and_collect_no_personal_data():
+    # Tests never set a DSN, so nothing else would catch an option the SDK no longer knows.
+    collection = _get_options(**SENTRY_OPTIONS)["data_collection"]
+    assert collection["user_info"] is False
+    assert collection["http_bodies"] == []
+    assert collection["cookies"]["mode"] == "off"
+    assert collection["url_query_params"]["mode"] == "off"
+    assert collection["database_query_data"] is False
 
 
 def test_before_send_drops_cookies():
