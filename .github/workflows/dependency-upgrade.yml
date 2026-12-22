@@ -134,8 +134,18 @@ jobs:
         # could introduce.
         run: DEBUG=False SECRET_KEY=x uv run python manage.py collectstatic --noinput
 
+      - name: Check whether anything actually changed
+        id: diff
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Bump the project's version
         id: version
+        if: steps.diff.outputs.changed == 'true'
         # Patch by default (dependency/vendored-asset bumps only); minor when the run
         # also moved the Python version pin, a larger change than a plain upgrade.
         run: |
@@ -151,15 +161,6 @@ jobs:
           fi
           sed -i "s/^version = \"${CURRENT}\"/version = \"${NEW}\"/" pyproject.toml
           echo "new_version=$NEW" >> "$GITHUB_OUTPUT"
-
-      - name: Check whether anything actually changed
-        id: diff
-        run: |
-          if git diff --quiet; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Open the pull request
         if: steps.diff.outputs.changed == 'true'
