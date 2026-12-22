@@ -1,14 +1,20 @@
-"""Guards for the automated backup script (9.2) and its monitoring extensions (9.4).
+"""Guards for the automated backup script and its monitoring extensions.
 
-There is no docker/postgres/rclone available in CI or the dev sandbox, so
-scripts/backup.sh cannot be executed here -- these are source-text checks only,
-same approach as test_carte_marker_cluster.py for JS. They guard against the
-kind of drift that's easy to introduce without noticing: a var read by the
-script but never documented in .env.example, or vice versa.
+The first tests only read the script's text. The last ones run it for real, with a
+stub `docker` on PATH: a call to a function defined further down passes every text
+check and still stops the script halfway.
 """
 
+import hashlib
+import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
+from django.conf import settings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 BACKUP_SCRIPT = REPO_ROOT / "scripts" / "backup.sh"
@@ -126,3 +132,66 @@ def test_documents_gets_an_absolute_size_floor_like_db_and_media():
     content = _script_text()
     assert "BACKUP_MIN_DOCUMENTS_BYTES" in content
     assert '"$DOCUMENTS_SIZE" -lt "$BACKUP_MIN_DOCUMENTS_BYTES"' in content
+
+
+@pytest.fixture
+def run_backup(tmp_path):
+    """Run backup.sh against throwaway directories; `dump_bytes` sizes the fake db.dump."""
+    for name in ("media", "documents"):
+        (tmp_path / "data" / name).mkdir(parents=True)
+        (tmp_path / "data" / name / "file.txt").write_text(name)
+    (tmp_path / "backups").mkdir()
+    (tmp_path / "bin").mkdir()
+    docker = tmp_path / "bin" / "docker"
+    # manage.py commands really run, so their exact output reaches manifest.json.
+    docker.write_text(
+        "#!/usr/bin/env bash\n"
+        'case "$*" in\n'
+        '  *pg_dump*) head -c "$DUMP_BYTES" /dev/zero ;;\n'
+        '  *psql*) echo "PostgreSQL 16" ;;\n'
+        f'  *manage.py*) while [ "$1" != manage.py ]; do shift; done; cd "{REPO_ROOT}" && "{sys.executable}" "$@" ;;\n'
+        "esac\n"
+    )
+    docker.chmod(0o755)
+
+    def run(dump_bytes: int = 5000) -> subprocess.CompletedProcess:
+        env = {
+            "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "HOME": str(tmp_path),
+            "ENV_FILE": str(tmp_path / "absent.env"),
+            "COMPOSE_DIR": str(tmp_path),
+            "DATA_DIR": str(tmp_path / "data"),
+            "BACKUP_DIR": str(tmp_path / "backups"),
+            "DUMP_BYTES": str(dump_bytes),
+        }
+        # Folders are named to the second: age the previous one so two quick runs never share a name.
+        for previous in (tmp_path / "backups").iterdir():
+            previous.rename(previous.with_name("20260101T000000Z"))
+        return subprocess.run(["bash", str(BACKUP_SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
+
+    run.backups = tmp_path / "backups"
+    return run
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs bash")
+def test_two_runs_in_a_row_write_complete_backups(run_backup):
+    for _ in range(2):
+        result = run_backup()
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    runs = sorted(run_backup.backups.iterdir())
+    assert len(runs) == 2
+    for run_dir in runs:
+        manifest = json.loads((run_dir / "manifest.json").read_text())
+        assert manifest["app_version"] == settings.APP_VERSION
+        assert set(manifest["artifacts"]) == {"db.dump", "media.tar.gz", "documents.tar.gz"}
+        for name, artifact in manifest["artifacts"].items():
+            assert hashlib.sha256((run_dir / name).read_bytes()).hexdigest() == artifact["sha256"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs bash")
+def test_a_dump_much_smaller_than_the_previous_one_fails(run_backup):
+    assert run_backup(dump_bytes=50_000).returncode == 0
+    result = run_backup(dump_bytes=5000)
+    assert result.returncode == 1
+    assert "less than 0.5x the previous run's" in result.stdout
