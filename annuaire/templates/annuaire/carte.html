@@ -4,7 +4,6 @@
 {% load i18n %}
 {% block extra_css %}
     <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
-    <link rel="stylesheet" href="{% static 'vendor/leaflet.markercluster/MarkerCluster.css' %}">
 {% endblock extra_css %}
 {% block content %}
     {% comment %}
@@ -52,6 +51,6 @@
 {% endblock content %}
 {% block extra_js %}
     <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
-    <script src="{% static 'vendor/leaflet.markercluster/leaflet.markercluster.js' %}"></script>
+    <script src="{% static 'vendor/leaflet.markercluster/leaflet.markercluster-global.js' %}"></script>
     <script src="{% static 'js/map_init.js' %}"></script>
 {% endblock extra_js %}

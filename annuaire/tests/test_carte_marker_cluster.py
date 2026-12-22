@@ -50,15 +50,13 @@ def test_cluster_radius_is_the_marker_width_so_pins_split_when_they_stop_overlap
 
 
 def test_markercluster_assets_are_vendored_and_loaded_after_leaflet():
-    assert (MARKERCLUSTER_DIR / "leaflet.markercluster.js").exists()
-    assert (MARKERCLUSTER_DIR / "MarkerCluster.css").exists()
+    assert (MARKERCLUSTER_DIR / "leaflet.markercluster-global.js").exists()
     assert (MARKERCLUSTER_DIR / "LICENSE").exists()
     template = CARTE_TEMPLATE.read_text(encoding="utf-8")
     leaflet_at = template.index("vendor/leaflet/leaflet.js")
-    markercluster_at = template.index("vendor/leaflet.markercluster/leaflet.markercluster.js")
+    markercluster_at = template.index("vendor/leaflet.markercluster/leaflet.markercluster-global.js")
     map_init_at = template.index("js/map_init.js")
     assert leaflet_at < markercluster_at < map_init_at
-    assert "vendor/leaflet.markercluster/MarkerCluster.css" in template
 
 
 def test_colocated_entries_are_spread_onto_a_ring_so_zooming_can_separate_them():

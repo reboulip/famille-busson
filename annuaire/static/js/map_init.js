@@ -203,6 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const clusterGroup = L.markerClusterGroup({
             maxClusterRadius: MARKER_SIZE,
             showCoverageOnHover: false,
+            clusterLabel: (cluster) => `${cluster.getChildCount()} ${label}`,
             // Click opens the member list (as it did before markercluster) instead of
             // zooming to bounds -- reaching a profile from a zoomed-out view stays a
             // single click. Zooming still splits clusters through the normal controls.
