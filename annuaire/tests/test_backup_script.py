@@ -164,6 +164,9 @@ def run_backup(tmp_path):
             "BACKUP_DIR": str(tmp_path / "backups"),
             "DUMP_BYTES": str(dump_bytes),
         }
+        # Folders are named to the second: age the previous one so two quick runs never share a name.
+        for previous in (tmp_path / "backups").iterdir():
+            previous.rename(previous.with_name("20260101T000000Z"))
         return subprocess.run(["bash", str(BACKUP_SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
 
     run.backups = tmp_path / "backups"
