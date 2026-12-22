@@ -191,7 +191,8 @@ fi
 check_relative_size db.dump "$DB_SIZE" "$BACKUP_MIN_DB_RATIO"
 
 POSTGRES_VERSION="$(cd "$COMPOSE_DIR" && docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT version();"' | tr -d '\r' || echo unknown)"
-APP_VERSION="$(cd "$COMPOSE_DIR" && docker compose exec -T web python manage.py shell -c 'from django.conf import settings; print(settings.APP_VERSION)' 2>/dev/null | tr -d '\r' || echo unknown)"
+# -v 0: otherwise `shell` prints an auto-import banner first, whose newlines make manifest.json invalid.
+APP_VERSION="$(cd "$COMPOSE_DIR" && docker compose exec -T web python manage.py shell -v 0 -c 'from django.conf import settings; print(settings.APP_VERSION)' 2>/dev/null | tr -d '\r' || echo unknown)"
 
 archive_tree() {
     # $1: source dir name under DATA_DIR, $2: destination tar.gz path.
