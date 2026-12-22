@@ -72,3 +72,9 @@ def test_python_resolution_has_a_floor_and_never_downgrades():
 def test_python_resolution_does_not_rely_on_sort_numeric_keys():
     # The runner's `sort -k2 -n` picked 3.9 over 3.15 and the run tried to downgrade.
     assert "-k2" not in _python_resolution_step()
+
+
+def test_change_check_runs_before_the_version_bump():
+    # The bump edits pyproject.toml, so checking after it opened an empty PR every week.
+    content = _workflow_content()
+    assert content.index("Check whether anything actually changed") < content.index("Bump the project's version")
