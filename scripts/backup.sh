@@ -110,51 +110,6 @@ trap 'fail "backup aborted (line $LINENO)"' ERR
 size_of() { stat -c%s "$1" 2>/dev/null || stat -f%z "$1"; }
 sha256_of() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1 || shasum -a 256 "$1" | cut -d' ' -f1; }
 
-ping_backup_monitor start
-
-# Preflight: enough free space before writing anything -- a full disk here also holds
-# Postgres's own data directory, so running it dry mid-dump is a real risk, not a
-# hypothetical.
-AVAILABLE_KB="$(df --output=avail "$BACKUP_DIR" 2>/dev/null | tail -1 || df --output=avail "$(dirname "$BACKUP_DIR")" | tail -1)"
-if [ "${AVAILABLE_KB:-0}" -lt "$((1024 * 1024))" ]; then
-    fail "less than 1GiB free near $BACKUP_DIR -- aborting before writing anything"
-fi
-
-if [ "$DRY_RUN" = "1" ]; then
-    log "dry-run: would create $RUN_DIR, dump the database, archive media/ and documents_data/, encrypt $ENV_FILE, sync to ${BACKUP_REMOTE:-<no BACKUP_REMOTE set>}, and prune old backups (keep $BACKUP_KEEP_DAILY daily / $BACKUP_KEEP_WEEKLY weekly locally, +$BACKUP_KEEP_MONTHLY monthly off-site)"
-    exit 0
-fi
-
-mkdir -p "$RUN_DIR"
-chmod 700 "$BACKUP_DIR" "$RUN_DIR"
-
-START_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-
-log "dumping database to $RUN_DIR/db.dump"
-(cd "$COMPOSE_DIR" && docker compose exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"') > "$RUN_DIR/db.dump"
-
-DB_SIZE="$(size_of "$RUN_DIR/db.dump")"
-if [ "$DB_SIZE" -lt "$BACKUP_MIN_DB_BYTES" ]; then
-    fail "db.dump is only $DB_SIZE bytes (< BACKUP_MIN_DB_BYTES=$BACKUP_MIN_DB_BYTES) -- looks truncated"
-fi
-check_relative_size db.dump "$DB_SIZE" "$BACKUP_MIN_DB_RATIO"
-
-POSTGRES_VERSION="$(cd "$COMPOSE_DIR" && docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT version();"' | tr -d '\r' || echo unknown)"
-APP_VERSION="$(cd "$COMPOSE_DIR" && docker compose exec -T web python manage.py shell -c 'from django.conf import settings; print(settings.APP_VERSION)' 2>/dev/null | tr -d '\r' || echo unknown)"
-
-archive_tree() {
-    # $1: source dir name under DATA_DIR, $2: destination tar.gz path.
-    local src="$1" dest="$2" tar_exit=0
-    tar czf "$dest" -C "$DATA_DIR" "$src" || tar_exit=$?
-    if [ "$tar_exit" -ge 2 ]; then
-        fail "tar failed archiving $src (exit $tar_exit)"
-    elif [ "$tar_exit" -eq 1 ]; then
-        # "file changed as we read it" -- near-certain on a live media/ tree under
-        # traffic. The archive is still usable; only exit codes >= 2 are real failures.
-        log "WARNING: tar reported changed files while archiving $src (exit 1) -- archive still usable"
-    fi
-}
-
 # Relative-size checks: compare this run's artifact against the immediately preceding
 # run's manifest.json, catching a slow-creeping truncation an absolute floor (set once,
 # in bytes) would miss. Reads manifest.json with grep/sed rather than a JSON parser --
@@ -203,6 +158,51 @@ check_relative_size() {
     threshold="$(awk -v p="$previous_size" -v r="$ratio" 'BEGIN { printf "%d", p * r }')"
     if [ "$current_size" -lt "$threshold" ]; then
         fail "$artifact is only $current_size bytes, less than ${ratio}x the previous run's $previous_size bytes (threshold ~$threshold) -- looks like a regression, not normal variance"
+    fi
+}
+
+ping_backup_monitor start
+
+# Preflight: enough free space before writing anything -- a full disk here also holds
+# Postgres's own data directory, so running it dry mid-dump is a real risk, not a
+# hypothetical.
+AVAILABLE_KB="$(df --output=avail "$BACKUP_DIR" 2>/dev/null | tail -1 || df --output=avail "$(dirname "$BACKUP_DIR")" | tail -1)"
+if [ "${AVAILABLE_KB:-0}" -lt "$((1024 * 1024))" ]; then
+    fail "less than 1GiB free near $BACKUP_DIR -- aborting before writing anything"
+fi
+
+if [ "$DRY_RUN" = "1" ]; then
+    log "dry-run: would create $RUN_DIR, dump the database, archive media/ and documents_data/, encrypt $ENV_FILE, sync to ${BACKUP_REMOTE:-<no BACKUP_REMOTE set>}, and prune old backups (keep $BACKUP_KEEP_DAILY daily / $BACKUP_KEEP_WEEKLY weekly locally, +$BACKUP_KEEP_MONTHLY monthly off-site)"
+    exit 0
+fi
+
+mkdir -p "$RUN_DIR"
+chmod 700 "$BACKUP_DIR" "$RUN_DIR"
+
+START_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+log "dumping database to $RUN_DIR/db.dump"
+(cd "$COMPOSE_DIR" && docker compose exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"') > "$RUN_DIR/db.dump"
+
+DB_SIZE="$(size_of "$RUN_DIR/db.dump")"
+if [ "$DB_SIZE" -lt "$BACKUP_MIN_DB_BYTES" ]; then
+    fail "db.dump is only $DB_SIZE bytes (< BACKUP_MIN_DB_BYTES=$BACKUP_MIN_DB_BYTES) -- looks truncated"
+fi
+check_relative_size db.dump "$DB_SIZE" "$BACKUP_MIN_DB_RATIO"
+
+POSTGRES_VERSION="$(cd "$COMPOSE_DIR" && docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT version();"' | tr -d '\r' || echo unknown)"
+APP_VERSION="$(cd "$COMPOSE_DIR" && docker compose exec -T web python manage.py shell -c 'from django.conf import settings; print(settings.APP_VERSION)' 2>/dev/null | tr -d '\r' || echo unknown)"
+
+archive_tree() {
+    # $1: source dir name under DATA_DIR, $2: destination tar.gz path.
+    local src="$1" dest="$2" tar_exit=0
+    tar czf "$dest" -C "$DATA_DIR" "$src" || tar_exit=$?
+    if [ "$tar_exit" -ge 2 ]; then
+        fail "tar failed archiving $src (exit $tar_exit)"
+    elif [ "$tar_exit" -eq 1 ]; then
+        # "file changed as we read it" -- near-certain on a live media/ tree under
+        # traffic. The archive is still usable; only exit codes >= 2 are real failures.
+        log "WARNING: tar reported changed files while archiving $src (exit 1) -- archive still usable"
     fi
 }
 
