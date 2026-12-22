@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 11:00+0200\n"
+"POT-Creation-Date: 2026-12-22 22:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1209,7 +1209,7 @@ msgid "Tous les événements"
 msgstr "Tous les événements"
 
 #: annuaire/templates/annuaire/base.html:109
-#: annuaire/templates/annuaire/carte.html:17
+#: annuaire/templates/annuaire/carte.html:16
 msgid "Carte"
 msgstr "Carte"
 
@@ -1456,12 +1456,12 @@ msgstr "Filtrer par type"
 msgid "Anniversaires"
 msgstr "Anniversaires"
 
-#: annuaire/templates/annuaire/carte.html:18
+#: annuaire/templates/annuaire/carte.html:17
 #, python-format
 msgid "Où habite la famille, et où sont les %(label)s."
 msgstr "Où habite la famille, et où sont les %(label)s."
 
-#: annuaire/templates/annuaire/carte.html:25
+#: annuaire/templates/annuaire/carte.html:24
 #, python-format
 msgid ""
 "%(counter)s profil sans adresse géolocalisée n'apparaît pas sur la carte."
@@ -1474,11 +1474,11 @@ msgstr[1] ""
 "%(counter)s profils sans adresse géolocalisée n'apparaissent pas sur la "
 "carte."
 
-#: annuaire/templates/annuaire/carte.html:28
+#: annuaire/templates/annuaire/carte.html:27
 msgid "adresse non renseignée"
 msgstr "adresse non renseignée"
 
-#: annuaire/templates/annuaire/carte.html:40
+#: annuaire/templates/annuaire/carte.html:39
 #, python-format
 msgid ""
 "%(counter)s %(label_plural)s sans adresse géolocalisée n'apparaît pas sur la "
@@ -1493,11 +1493,11 @@ msgstr[1] ""
 "%(counter)s %(label_plural)s sans adresse géolocalisée n'apparaissent pas "
 "sur la carte."
 
-#: annuaire/templates/annuaire/carte.html:47
+#: annuaire/templates/annuaire/carte.html:46
 msgid "Rechercher un membre…"
 msgstr "Rechercher un membre…"
 
-#: annuaire/templates/annuaire/carte.html:47
+#: annuaire/templates/annuaire/carte.html:46
 msgid "Rechercher un membre sur la carte"
 msgstr "Rechercher un membre sur la carte"
 

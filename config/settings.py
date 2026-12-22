@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 import os
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import environ
 from sentry_sdk.types import Event, Hint
@@ -339,7 +340,7 @@ LOGGING = {
 }
 
 # Error monitoring (Sentry) -- inert (no-op) unless SENTRY_DSN is set, so dev/CI/tests
-# are entirely unaffected. send_default_pii is always False: this site holds personal
+# are entirely unaffected. Personal data collection is switched off: this site holds personal
 # data on identifiable EU residents. Errors only, never performance/profiling data.
 
 
@@ -364,6 +365,23 @@ def _sentry_before_send(event: Event, hint: Hint) -> Event:
     return event
 
 
+# The SDK collects almost everything unless each category is restricted here.
+_SENTRY_DENY_TERMS = ["cookie", "email", "forwarded", "-ip", "ip_address", "remote", "via", "-user"]
+SENTRY_OPTIONS: dict[str, Any] = {
+    "data_collection": {
+        "user_info": False,
+        "http_bodies": [],
+        "cookies": {"mode": "off"},
+        "http_headers": {"request": {"mode": "denylist", "terms": _SENTRY_DENY_TERMS}},
+        "url_query_params": {"mode": "off"},
+        "database_query_data": False,
+        "queues": False,
+        "stack_frame_variables": {"mode": "denylist", "terms": _SENTRY_DENY_TERMS},
+    },
+    "before_send": _sentry_before_send,
+    "traces_sample_rate": 0.0,
+}
+
 SENTRY_DSN = env("SENTRY_DSN", default="")
 if SENTRY_DSN:
     import sentry_sdk
@@ -372,10 +390,7 @@ if SENTRY_DSN:
         dsn=SENTRY_DSN,
         release=APP_VERSION,
         environment=env("SENTRY_ENVIRONMENT", default="development" if DEBUG else "production"),
-        send_default_pii=False,
-        before_send=_sentry_before_send,
-        traces_sample_rate=0.0,
-        profiles_sample_rate=0.0,
+        **SENTRY_OPTIONS,
     )
 
 # Default primary key field type
