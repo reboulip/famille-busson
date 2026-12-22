@@ -63,7 +63,7 @@ msgstr "Exit full screen"
 msgid "Plein écran"
 msgstr "Full screen"
 
-#: annuaire/static/js/map_init.js:308
+#: annuaire/static/js/map_init.js:309
 msgid "Aucun membre trouvé"
 msgstr "No member found"
 
