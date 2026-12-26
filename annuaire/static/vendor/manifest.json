@@ -90,7 +90,7 @@
   },
   "html-to-image": {
     "package": "html-to-image",
-    "version": "2.3.2",
+    "version": "2.3.8",
     "dir": "html-to-image",
     "files": [
       {
